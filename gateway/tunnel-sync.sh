@@ -88,7 +88,9 @@ cmd_apply() {
 
   local target="${CF_TUNNEL_ID}.cfargotunnel.com" h rec
   for h in $(jq -r '.config.ingress[].hostname // empty' "$FILE" | sort -u); do
-    rec=$(cf GET "/zones/${CF_ZONE_ID:?}/dns_records?name=$h" | jq -c '.result[0] // empty')
+    # 只看會和 CNAME 衝突的位址類記錄：裸網域上的 MX、TXT（信箱、網域驗證）不相干，不能當成「已存在」
+    rec=$(cf GET "/zones/${CF_ZONE_ID:?}/dns_records?name=$h" \
+      | jq -c '[.result[] | select(.type == "CNAME" or .type == "A" or .type == "AAAA")][0] // empty')
     if [ -z "$rec" ]; then
       cf POST "/zones/$CF_ZONE_ID/dns_records" \
         --data "$(jq -nc --arg n "$h" --arg c "$target" '{type: "CNAME", name: $n, content: $c, proxied: true}')" \
