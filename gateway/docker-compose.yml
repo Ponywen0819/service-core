@@ -24,6 +24,8 @@ services:
     image: nginxinc/nginx-unprivileged:1.30.6-alpine
     volumes:
       - ./nginx/conf.d:/etc/nginx/conf.d:ro
+      # 入口網站（home.ponygames.net）：先在 portal/ 執行 npm ci && npm run build；沒建置時只有這個站台 404
+      - ../portal/dist:/usr/share/nginx/portal:ro
     read_only: true
     tmpfs: [/tmp]
     # 8080 不 publish：只給 cloudflared。

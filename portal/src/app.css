@@ -1,0 +1,7 @@
+/* 只補 ui-kit 沒有的：服務的網址放在說明下面一行 */
+.portal-host {
+  display: block;
+  margin-top: 2px;
+  font-family: var(--mono);
+  font-size: var(--fs-small);
+}

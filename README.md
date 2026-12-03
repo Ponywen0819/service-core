@@ -33,6 +33,7 @@
 | `common/github-runner.yml` | 所有 GitHub runner 共用的部分 |
 | `gateway/` | cloudflared + nginx、Tunnel 路由（`cloudflare-tunnel.json`）與同步腳本 |
 | `gateway/nginx/conf.d/` | `00-common.conf` 共用設定、`01-resolver.conf`（Docker 的 DNS）；每個站台一個 `<name>.conf` |
+| `portal/` | 入口網站 `home.ponygames.net`（React + `@ponywen0819/ui-kit`），由 gateway-nginx 直接提供。見「入口網站」 |
 | `gateway/quadlet/` | raspi 上的 gateway（Quadlet 單元，和 `docker-compose.yml` 是同一套設定） |
 | `services/<name>/` | 一個服務一個資料夾，一個 Dokploy Compose app |
 | `services/_template/` | 新服務的起點（另有 `gateway/nginx/conf.d/_template.conf.example`） |
@@ -62,6 +63,7 @@
    （同一個 repo，Compose Path `./services/<name>/docker-compose.yml`，Environment 填機密）並 Deploy。
    不要在 Dokploy 加 Domain、不要開 Isolated Deployment。
 6. 要登入（Access）的服務到這裡就完成：Tunnel 的 `*.ponygames.net` 規則與萬用 DNS 已經涵蓋。
+   入口網站要列出它的話，`portal/src/services.ts` 加一筆。
    公開服務另外要：`cloudflare-tunnel.json` 在萬用規則上面加一條、`public-hosts.txt` 加一行、Access 建 Bypass Application。
 
 只改 nginx 站台設定（不加網路）的話，只要重新 Deploy gateway。upstream 用變數＋`resolver`，服務還沒起來時只有該站台 502，gateway 不會起不來。
@@ -96,6 +98,23 @@
 | `car-record.ponygames.net` | car-record | `gw-car-record`（`172.31.2.0/24`） | `car-record:8080` | `car-record.conf` |
 
 下一個服務用 `172.31.3.0/24`。
+
+## 入口網站
+
+`home.ponygames.net` 是列出上面這些服務的首頁，原始碼在 `portal/`（Vite + React，外觀用 [ui-kit](https://github.com/Ponywen0819/ui-kit)）。
+它只是靜態檔，不另開容器：gateway-nginx 用 `gateway/nginx/conf.d/portal.conf` 直接提供，所以也不需要 `gw-*` 網路。
+`home.ponygames.net` 落在 `*.ponygames.net` 的萬用 DNS、Tunnel 規則與 Access app 裡，Cloudflare 那邊不用改。
+
+- **裸網域 `ponygames.net` 與 `www`**：gateway-nginx 回 302 轉到 `home.ponygames.net`（`portal.conf`）。
+  裸網域不在萬用 DNS 與 Access app 裡，所以 `cloudflare-tunnel.json` 有它自己一條不驗 Access 的規則（列在 `public-hosts.txt`，只回轉址），
+  DNS 由 `tunnel-sync.sh apply` 建立（CNAME 指向 Tunnel，Cloudflare 在裸網域會自動 flatten）。
+- **改列出的服務**：`portal/src/services.ts`。
+- **本機開發**：`cd portal && npm install && npm run dev`。
+- **raspi**：`gateway/quadlet/prepare.sh` 用 `node:22-alpine` 容器照 `package-lock.json` 建置，放到 `/srv/gateway/portal`，
+  掛進 gateway-nginx。原始碼沒變就略過（雜湊記在 `/srv/gateway/portal.build-hash`）；建置失敗時 prepare 會停下，線上不變。
+  第一次建置要從 Docker Hub 拉 node 映像、從 npm 與 GitHub Release 下載套件。
+- **Dokploy（compose）**：掛的是 `portal/dist`，要先在 `portal/` 建置過；沒建置時只有這個站台 404。
+- **升級 ui-kit**：`npm install <新版 release 的 tgz 網址>`，見 ui-kit 的 README。
 
 ## 第一次設定
 
@@ -156,7 +175,7 @@ scripts/quadlet-install.sh --remove services/pg
 | 服務 | 單元 | 資料 | 備註 |
 |---|---|---|---|
 | `services/pg` | `postgres.container`、`pg.network`（`pg-net`） | `/srv/pg/data` | 5432 對 host 所有介面開放；初始化 SQL 在 `services/pg/init/`，`prepare.sh` 同步到 `/srv/pg/init` |
-| `gateway/quadlet` | `gateway-nginx.container`、`gateway-cloudflared.container`、`gateway-edge.network`、`gw-*.network`（每個服務一個） | `/srv/gateway/nginx/conf.d`（從 repo 同步） | 8788 對 host 所有介面開放；secret `tunnel_token` |
+| `gateway/quadlet` | `gateway-nginx.container`、`gateway-cloudflared.container`、`gateway-edge.network`、`gw-*.network`（每個服務一個） | `/srv/gateway/nginx/conf.d`（從 repo 同步）、`/srv/gateway/portal`（從 `portal/` 建置） | 8788 對 host 所有介面開放；secret `tunnel_token` |
 
 Quadlet 的服務名稱：`postgres.container` → `postgres.service`，`pg.network` → `pg-network.service`；log 用 `journalctl -u postgres.service`。
 

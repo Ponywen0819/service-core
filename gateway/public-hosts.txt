@@ -4,3 +4,7 @@
 #   1. 在 cloudflare-tunnel.json 的 *.ponygames.net 那條「上面」加一條這個 hostname、不帶 originRequest.access
 #   2. Cloudflare Access 為它建一個 Bypass 政策的 Application（否則 *.ponygames.net 的 Access 仍會要求登入）
 #   3. 服務自己要有身分驗證，或本來就該公開
+
+# 裸網域：gateway-nginx 只回 302 轉到 home.ponygames.net（portal.conf），沒有內容。
+# 不在 *.ponygames.net 的 Access app 範圍內，所以不用建 Bypass Application。
+ponygames.net
