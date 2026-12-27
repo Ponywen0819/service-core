@@ -15,13 +15,13 @@
        newsletter-web:8787                                              <name>-app
        （newsletter-ops repo 自己部署）                                   （這個 repo 的 services/ 或別的 repo）
 
-家裡區網／VPN ──▶ host:8788 ──▶ gateway-nginx:8788（newsletter 的 /auth、/ops）
+家裡區網／VPN ──▶ host:8788 ──▶ gateway-nginx:8788（newsletter 的區網／VPN 入口）
 ```
 
 - **gateway 是唯一的入口與轉接**：誰能進來、轉到哪個服務、哪些路徑擋掉，都在 `gateway/`。服務本身不處理這些。
 - **服務可以放在自己的 repo**（例如 newsletter 留在 newsletter-ops）：只要照「接上 gateway」加入 `gw-<name>` 網路，gateway 這邊的路由仍集中在這裡。
 - **一個服務一個 `gw-<name>` 網路**：gateway-nginx 連得到全部服務，服務之間互相連不到，也就沒辦法繞過 gateway 的規則
-  （例如別的服務直接打 `newsletter-web/api/auth`）。
+  （例如別的服務直接打 `newsletter-web/api/ops`）。
 - 不經 Dokploy 的 Traefik（Dokploy 的 Domain 功能不用）：路由全部在 git 裡。
 
 ## 目錄
@@ -133,7 +133,7 @@
 ## newsletter-ops 改接 gateway
 
 newsletter 留在 newsletter-ops repo；gateway 這邊已經備好 `gw-newsletter` 網路與 `gateway/nginx/conf.d/newsletter.conf`
-（從 newsletter-ops 的 `docker/nginx.conf` 搬來，規則相同）。Tunnel 沿用**同一條**（同一個 `TUNNEL_TOKEN`、`CF_TUNNEL_ID`），
+（晨報與維運共用入口）。Tunnel 沿用**同一條**（同一個 `TUNNEL_TOKEN`、`CF_TUNNEL_ID`），
 `newsletter.ponygames.net` 的 CNAME 已經指向它。
 
 newsletter-ops 那邊要改：
@@ -149,8 +149,8 @@ newsletter-ops 那邊要改：
    舊的 cloudflared 還在跑的話，收到新設定會找不到 `gateway-nginx`，一部分請求 502；舊 nginx 的 8788 也會和 gateway 撞。
 2. 照「第一次設定」部署 gateway、套用路由。
 3. 用改好的 compose 重新部署 newsletter-ops（volume 名稱不變，資料不用搬）。
-4. 照 newsletter-ops `deploy/README.md` 的驗收表檢查，特別是「未登入 `curl -sI https://newsletter.ponygames.net/reports` 絕不能是 200」，
-   以及區網 `http://<host IP>:8788/auth` 開得到、`/ops` 從 Tunnel 網域開是 404。
+4. 照 newsletter-ops `deploy/README.md` 驗收。未登入時，`/reports`、`/ops` 與 `/api/ops` 都應要求 Cloudflare Access 登入。
+   通過 Access 後確認維運頁可開啟，並從區網 `http://<host IP>:8788/ops` 確認另一個入口。
 
 ## raspi（Quadlet）
 
